@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import type { Database } from "./database.js";
@@ -29,13 +30,20 @@ function toId(value: string | string[]): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-export function createApp(db: Database, jwtSecret: string) {
+function readCookie(request: Request, name: string): string | undefined {
+  const prefix = `${name}=`;
+  return request.headers.cookie?.split(";").map((item) => item.trim()).find((item) => item.startsWith(prefix))?.slice(prefix.length);
+}
+
+export function createApp(db: Database, jwtSecret: string, clientOrigin = "http://localhost:5173") {
   const app = express();
-  app.use(cors());
+  const origins = clientOrigin.split(",").map((origin) => origin.trim()).filter(Boolean);
+  app.use(cors({ origin: origins, credentials: true }));
   app.use(express.json());
+  app.use("/api/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Too many authentication attempts. Try again later." } }));
 
   const authenticate = (req: AuthRequest, res: Response, next: NextFunction) => {
-    const token = req.header("authorization")?.replace(/^Bearer\s+/i, "");
+    const token = req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? readCookie(req, "gatherly_session");
     if (!token) return res.status(401).json({ error: "Authentication required" });
     try {
       const payload = jwt.verify(token, jwtSecret) as { sub: string; role: Role };
@@ -67,8 +75,13 @@ export function createApp(db: Database, jwtSecret: string) {
       const user = db.prepare("SELECT * FROM users WHERE email = ?").get(email.toLowerCase()) as Record<string, unknown> | undefined;
       if (!user || !(await bcrypt.compare(password, String(user.password_hash)))) return res.status(401).json({ error: "Invalid email or password" });
       const token = jwt.sign({ role: user.role }, jwtSecret, { subject: String(user.id), expiresIn: "2h" });
+      res.cookie("gatherly_session", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 2 * 60 * 60 * 1000 });
       return res.json({ token, user: { id: user.id, email: user.email, role: user.role } });
     } catch (error) { return next(error); }
+  });
+  app.post("/api/auth/logout", (_req, res) => {
+    res.clearCookie("gatherly_session", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" });
+    return res.status(204).send();
   });
 
   app.get("/api/events", authenticate, (_req, res) => {

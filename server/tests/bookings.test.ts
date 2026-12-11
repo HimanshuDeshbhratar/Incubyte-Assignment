@@ -31,4 +31,31 @@ describe("bookings", () => {
     const booking = await ctx.request(`/api/events/${event.body.id}/book`, { method: "POST", headers: { authorization: `Bearer ${owner}` }, body: JSON.stringify({ tickets: 1 }) });
     expect((await ctx.request(`/api/bookings/${booking.body.id}/cancel`, { method: "POST", headers: { authorization: `Bearer ${stranger}` } })).response.status).toBe(403);
   });
+
+  it("rejects non-whole ticket quantities and bookings for past events", async () => {
+    const ctx = await startTestServer(); contexts.push(ctx);
+    await registerAndLogin(ctx.request, "admin@example.com"); makeAdmin(ctx.db, "admin@example.com");
+    const admin = await ctx.request("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "admin@example.com", password: "correct-horse-battery-staple" }) });
+    const headers = { authorization: `Bearer ${admin.body.token}` };
+    const future = await ctx.request("/api/events", { method: "POST", headers, body: JSON.stringify({ eventCode: "VALIDATE-2027", name: "Validation event", venue: "Town Hall", category: "Conference", startsAt: futureDate(), ticketPrice: 50, seatsAvailable: 2 }) });
+    const past = await ctx.request("/api/events", { method: "POST", headers, body: JSON.stringify({ eventCode: "PAST-2020", name: "Past event", venue: "Town Hall", category: "Conference", startsAt: "2020-01-01T12:00:00.000Z", ticketPrice: 50, seatsAvailable: 2 }) });
+    const token = await registerAndLogin(ctx.request, "guest@example.com"); const attendee = { authorization: `Bearer ${token}` };
+    expect((await ctx.request(`/api/events/${future.body.id}/book`, { method: "POST", headers: attendee, body: JSON.stringify({ tickets: 0 }) })).response.status).toBe(400);
+    expect((await ctx.request(`/api/events/${future.body.id}/book`, { method: "POST", headers: attendee, body: JSON.stringify({ tickets: 1.5 }) })).response.status).toBe(400);
+    expect((await ctx.request(`/api/events/${past.body.id}/book`, { method: "POST", headers: attendee, body: JSON.stringify({ tickets: 1 }) })).response.status).toBe(400);
+  });
+
+  it("lists only the current user's bookings and prevents double cancellation", async () => {
+    const ctx = await startTestServer(); contexts.push(ctx);
+    await registerAndLogin(ctx.request, "admin@example.com"); makeAdmin(ctx.db, "admin@example.com");
+    const admin = await ctx.request("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "admin@example.com", password: "correct-horse-battery-staple" }) });
+    const event = await ctx.request("/api/events", { method: "POST", headers: { authorization: `Bearer ${admin.body.token}` }, body: JSON.stringify({ eventCode: "LIST-2027", name: "Listing event", venue: "Town Hall", category: "Conference", startsAt: futureDate(), ticketPrice: 50, seatsAvailable: 3 }) });
+    const owner = await registerAndLogin(ctx.request, "owner@example.com"); const other = await registerAndLogin(ctx.request, "other@example.com");
+    const ownerHeaders = { authorization: `Bearer ${owner}` };
+    const booking = await ctx.request(`/api/events/${event.body.id}/book`, { method: "POST", headers: ownerHeaders, body: JSON.stringify({ tickets: 1 }) });
+    expect((await ctx.request("/api/bookings/me", { headers: ownerHeaders })).body).toHaveLength(1);
+    expect((await ctx.request("/api/bookings/me", { headers: { authorization: `Bearer ${other}` } })).body).toHaveLength(0);
+    expect((await ctx.request(`/api/bookings/${booking.body.id}/cancel`, { method: "POST", headers: ownerHeaders })).response.status).toBe(200);
+    expect((await ctx.request(`/api/bookings/${booking.body.id}/cancel`, { method: "POST", headers: ownerHeaders })).response.status).toBe(409);
+  });
 });

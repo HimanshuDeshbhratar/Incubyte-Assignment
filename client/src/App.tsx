@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { type Booking, type Event, request, setToken, type User } from "./api";
+import { type Booking, type Event, request, type User } from "./api";
 
 type Notice = { kind: "error" | "success"; text: string } | null;
 type EventDraft = Omit<Event, "id">;
@@ -8,7 +8,7 @@ const emptyDraft: EventDraft = { eventCode: "", name: "", venue: "", category: "
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
-function localDate(value: string) { return new Date(value).toLocaleString("sv-SE", { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }).slice(0, 16); }
+function localDate(value: string) { const date = new Date(value); const pad = (number: number) => String(number).padStart(2, "0"); return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`; }
 function isStarted(event: Event) { return new Date(event.startsAt).getTime() <= Date.now(); }
 
 export default function App() {
@@ -47,10 +47,10 @@ export default function App() {
     try {
       if (authMode === "register") { await request("/api/auth/register", { method: "POST", body: JSON.stringify(credentials) }); setNotice({ kind: "success", text: "Account created. Please sign in." }); setAuthMode("login"); return; }
       const result = await request<{ token: string; user: User }>("/api/auth/login", { method: "POST", body: JSON.stringify(credentials) });
-      setToken(result.token); localStorage.setItem("gatherly-user", JSON.stringify(result.user)); setUser(result.user); setNotice({ kind: "success", text: "Welcome back." });
+      localStorage.setItem("gatherly-user", JSON.stringify(result.user)); setUser(result.user); setNotice({ kind: "success", text: "Welcome back." });
     } catch (error) { setNotice({ kind: "error", text: (error as Error).message }); } finally { setLoading(false); }
   }
-  function logout() { setToken(""); localStorage.removeItem("gatherly-user"); setUser(null); setBookings([]); setNotice(null); }
+  function logout() { void request("/api/auth/logout", { method: "POST" }); localStorage.removeItem("gatherly-user"); setUser(null); setBookings([]); setNotice(null); }
   async function book(event: Event) {
     const tickets = ticketCounts[event.id] ?? 1; setLoading(true); setNotice(null);
     try { await request(`/api/events/${event.id}/book`, { method: "POST", body: JSON.stringify({ tickets }) }); setNotice({ kind: "success", text: `${tickets} ticket${tickets > 1 ? "s" : ""} reserved for ${event.name}.` }); await loadEvents(); }

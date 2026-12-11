@@ -30,4 +30,18 @@ describe("events", () => {
     expect(result.response.status).toBe(200);
     expect(result.body).toHaveLength(1);
   });
+
+  it("lets an admin update, add seats to, and delete an unbooked event", async () => {
+    const ctx = await startTestServer(); contexts.push(ctx);
+    await registerAndLogin(ctx.request, "admin@example.com"); makeAdmin(ctx.db, "admin@example.com");
+    const login = await ctx.request("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "admin@example.com", password: "correct-horse-battery-staple" }) });
+    const headers = { authorization: `Bearer ${login.body.token}` };
+    const event = { eventCode: "DESIGN-2027", name: "Design summit", venue: "Studio One", category: "Conference", startsAt: futureDate(), ticketPrice: 600, seatsAvailable: 5 };
+    const created = await ctx.request("/api/events", { method: "POST", headers, body: JSON.stringify(event) });
+    const updated = await ctx.request(`/api/events/${created.body.id}`, { method: "PUT", headers, body: JSON.stringify({ ...event, name: "Design leadership summit", ticketPrice: 750 }) });
+    expect(updated.body).toMatchObject({ name: "Design leadership summit", ticketPrice: 750 });
+    const withSeats = await ctx.request(`/api/events/${created.body.id}/add-seats`, { method: "POST", headers, body: JSON.stringify({ seats: 4 }) });
+    expect(withSeats.body.seatsAvailable).toBe(9);
+    expect((await ctx.request(`/api/events/${created.body.id}`, { method: "DELETE", headers })).response.status).toBe(204);
+  });
 });
