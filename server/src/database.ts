@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 
 export type Database = DatabaseSync;
 
+/** Opens a persistent SQLite DB and ensures the schema exists. */
 export function createDatabase(filename = ":memory:"): Database {
   const db = new DatabaseSync(filename);
   db.exec("PRAGMA foreign_keys = ON;");
@@ -13,7 +14,6 @@ export function createDatabase(filename = ":memory:"): Database {
       role TEXT NOT NULL DEFAULT 'USER' CHECK (role IN ('USER', 'ADMIN')),
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
-
     CREATE TABLE IF NOT EXISTS events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       event_code TEXT NOT NULL UNIQUE,
@@ -26,13 +26,12 @@ export function createDatabase(filename = ":memory:"): Database {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
-
     CREATE TABLE IF NOT EXISTS bookings (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id),
       event_id INTEGER NOT NULL REFERENCES events(id),
       tickets INTEGER NOT NULL CHECK (tickets >= 1),
-      total_price REAL NOT NULL,
+      total_price REAL NOT NULL CHECK (total_price >= 0),
       status TEXT NOT NULL DEFAULT 'CONFIRMED' CHECK (status IN ('CONFIRMED', 'CANCELLED')),
       booked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
       cancelled_at TEXT

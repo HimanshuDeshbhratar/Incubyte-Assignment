@@ -1,13 +1,11 @@
 {
-  "name": "event-ticket-booking-system",
+  "name": "incubyte-event-ticket-booking",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
     "dev:server": "tsx watch server/src/index.ts",
     "seed": "tsx server/src/seed.ts",
-    "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
@@ -15,26 +13,19 @@
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.1",
     "@types/jsonwebtoken": "^9.0.9",
     "@types/node": "^22.13.10",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^5.1.1",
-    "autoprefixer": "^10.7.1",
-    "postcss": "^8.5.34",
-    "tailwindcss": "^3.4.17",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
-    "vite": "^7.3.0",
     "vitest": "^3.0.8"
   }
 }
