@@ -3,7 +3,7 @@ export type User = { id: number; email: string; role: Role };
 export type Event = { id: number; eventCode: string; name: string; venue: string; category: string; startsAt: string; ticketPrice: number; seatsAvailable: number };
 export type Booking = { id: number; eventId: number; eventName: string; venue: string; startsAt: string; tickets: number; totalPrice: number; status: "CONFIRMED" | "CANCELLED"; bookedAt: string; cancelledAt: string | null };
 
-const baseUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const baseUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, { ...options, credentials: "include", headers: { "content-type": "application/json", ...options.headers } });
